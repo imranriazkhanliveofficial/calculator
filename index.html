@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day &amp; Night Hours Calculator — Any Date, Anywhere</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --text:#1a1d24; --muted:#6b7280;
+    --border:#e5e7eb; --accent:#2563eb; --day1:#fbbf24; --day2:#f59e0b;
+    --night:#1e293b; --success:#16a34a; --error:#dc2626;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:24px; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1000px;margin:0 auto}
+  h1{font-size:1.6rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.9rem;margin:0 0 20px}
+
+  /* ---------- Location bar ---------- */
+  .loc-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:12px 16px;margin-bottom:14px;
+  }
+  .loc-info{display:flex;align-items:center;gap:12px;min-width:0}
+  .loc-pin{font-size:1.3rem;line-height:1}
+  .loc-text{min-width:0}
+  .loc-label{font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .loc-coords{font-size:.78rem;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .loc-change{
+    flex-shrink:0;padding:8px 14px;border:1px solid var(--border);border-radius:8px;
+    background:#fff;color:var(--accent);font-weight:600;cursor:pointer;
+    font-family:inherit;font-size:.85rem;
+  }
+  .loc-change:hover{background:#f0f4ff;border-color:var(--accent)}
+
+  /* ---------- Location panel ---------- */
+  .loc-panel{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:16px;margin-bottom:14px;
+  }
+  .loc-tabs{display:flex;gap:4px;background:#eef2ff;padding:4px;border-radius:10px;margin-bottom:14px;width:fit-content;flex-wrap:wrap}
+  .loc-tab{
+    padding:7px 14px;border:none;border-radius:7px;background:transparent;
+    color:var(--muted);font-weight:600;cursor:pointer;font-family:inherit;font-size:.82rem;
+  }
+  .loc-tab.active{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .loc-pane{padding:4px 0}
+  .loc-help{font-size:.85rem;color:var(--muted);margin:0 0 12px;line-height:1.5}
+  .loc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  .loc-field label{display:block;font-size:.72rem;font-weight:700;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em}
+  .loc-field input, .loc-field select{
+    width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;
+    font-size:.95rem;background:#fff;color:var(--text);font-family:inherit;
+  }
+  .loc-field input:focus, .loc-field select:focus{outline:2px solid var(--accent);border-color:transparent}
+  .loc-field input:disabled, .loc-field select:disabled{background:#f1f2f4;color:#9ca3af;cursor:not-allowed}
+  .loc-msg{font-size:.82rem;margin-top:10px;padding:8px 10px;border-radius:6px;display:none}
+  .loc-msg.show{display:block}
+  .loc-msg.error{background:#fef2f2;color:var(--error)}
+  .loc-msg.success{background:#f0fdf4;color:var(--success)}
+  .loc-tz{margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .loc-tz label{font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .loc-tz input{width:90px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;font-size:.9rem;font-family:inherit}
+  .loc-tz-reset{
+    padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;
+    cursor:pointer;font-size:.78rem;color:var(--muted);font-family:inherit;
+  }
+  .loc-tz-reset:hover{color:var(--accent);border-color:var(--accent)}
+  .loc-tz-note{font-size:.75rem;color:var(--muted);margin-left:auto}
+
+  .btn{
+    padding:9px 16px;border:none;border-radius:8px;font-size:.9rem;
+    font-weight:600;cursor:pointer;font-family:inherit;
+  }
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{filter:brightness(.95)}
+  .btn-primary:disabled{background:#cbd5e1;cursor:not-allowed;filter:none}
+  .btn:active:not(:disabled){transform:translateY(1px)}
+
+  /* ---------- Mode tabs ---------- */
+  .mode-tabs{display:flex;gap:4px;margin-bottom:14px;background:#eef2ff;padding:4px;border-radius:10px;width:fit-content}
+  .mode-tab{
+    padding:8px 16px;border:none;border-radius:7px;background:transparent;
+    color:var(--muted);font-weight:600;cursor:pointer;font-family:inherit;font-size:.88rem;
+  }
+  .mode-tab.active{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+  /* ---------- Cards ---------- */
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:16px;margin-bottom:14px;
+  }
+  .card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;gap:10px}
+  .card-date{font-weight:700;font-size:1.05rem}
+  .card-rel{color:var(--muted);font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+  .bar{height:26px;border-radius:8px;overflow:hidden;display:flex;margin-bottom:14px;background:var(--night)}
+  .bar-day{background:linear-gradient(90deg,var(--day1),var(--day2));transition:width .35s ease}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .stat-label{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+  .stat-val{font-size:1.1rem;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .stat-val.day{color:#b45309}
+  .stat-val.night{color:var(--night)}
+  .card-foot{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:.78rem;color:var(--muted);text-align:center}
+  .msg{padding:12px 14px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:.88rem;margin-bottom:14px;line-height:1.45}
+
+  /* ---------- Calendar ---------- */
+  .cal-layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .cal-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+  .cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px}
+  .cal-title{font-weight:700;font-size:1rem}
+  .cal-nav-group{display:flex;gap:6px;align-items:center}
+  .cal-nav{
+    width:32px;height:32px;border:1px solid var(--border);border-radius:8px;
+    background:#fff;cursor:pointer;font-size:1.1rem;line-height:1;color:var(--text);
+    display:flex;align-items:center;justify-content:center;font-family:inherit;
+  }
+  .cal-nav:hover{background:#f0f4ff;border-color:var(--accent);color:var(--accent)}
+  .cal-nav-today{width:auto;padding:0 10px;font-size:.78rem;font-weight:600}
+  .cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
+  .cal-weekdays span{text-align:center;font-size:.68rem;font-weight:700;color:var(--muted);padding:4px 0}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-day{
+    position:relative;min-height:46px;border:1px solid var(--border);border-radius:6px;
+    background:#fff;cursor:pointer;padding:4px 4px 5px;
+    display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+    font-family:inherit;font-size:.82rem;color:var(--text);transition:background .15s,border-color .15s;
+  }
+  .cal-day:hover:not(.selected){background:#f0f4ff;border-color:var(--accent)}
+  .cal-day.today{border-color:var(--accent);font-weight:700}
+  .cal-day.selected{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .cal-day.other{opacity:.4}
+  .cal-day.selected.other{opacity:.75}
+  .cal-num{font-weight:600;line-height:1}
+  .cal-bar{width:100%;height:4px;border-radius:2px;background:var(--night);overflow:hidden;margin-top:2px}
+  .cal-fill{display:block;height:100%;background:linear-gradient(90deg,var(--day1),var(--day2));border-radius:2px}
+  .cal-day.selected .cal-bar{background:rgba(0,0,0,.25)}
+  .cal-day.selected .cal-fill{background:linear-gradient(90deg,#fde68a,#fbbf24)}
+  .hidden{display:none}
+
+  @media (max-width:720px){
+    .cal-layout{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .loc-grid{grid-template-columns:1fr}
+    body{padding:16px}
+    .loc-tz-note{display:none}
+  }
+</style>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5790863833339632" crossorigin="anonymous"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Day &amp; Night Hours Calculator</h1>
+  <p class="sub">Any date · any location · solar math runs locally in your browser</p>
+
+  <!-- ===== Location bar ===== -->
+  <div class="loc-bar">
+    <div class="loc-info">
+      <span class="loc-pin">📍</span>
+      <div class="loc-text">
+        <div class="loc-label" id="locLabel">Detecting your location…</div>
+        <div class="loc-coords" id="locCoords"></div>
+      </div>
+    </div>
+    <button class="loc-change" id="locChangeBtn" type="button">Change</button>
+  </div>
+
+  <!-- ===== Location panel ===== -->
+  <div class="loc-panel hidden" id="locPanel">
+    <div class="loc-tabs">
+      <button class="loc-tab active" data-locmode="auto" type="button">📍 My Location</button>
+      <button class="loc-tab" data-locmode="country" type="button">🌍 Country &amp; City</button>
+      <button class="loc-tab" data-locmode="manual" type="button">✏️ Coordinates</button>
+    </div>
+
+    <!-- Auto -->
+    <div class="loc-pane" id="paneAuto">
+      <p class="loc-help">Allow your browser to share your location. It is used only on your device — nothing is sent to any server.</p>
+      <button class="btn btn-primary" id="geoBtn" type="button">Allow Location</button>
+      <div class="loc-msg" id="geoMsg"></div>
+    </div>
+
+    <!-- Country & city -->
+    <div class="loc-pane hidden" id="paneCountry">
+      <div class="loc-grid">
+        <div class="loc-field">
+          <label for="countrySel">Country</label>
+          <select id="countrySel"><option value="">Loading…</option></select>
+        </div>
+        <div class="loc-field">
+          <label for="cityInput">City</label>
+          <input type="text" id="cityInput" list="cityDatalist" placeholder="Type to search…" autocomplete="off" disabled>
+          <datalist id="cityDatalist"></datalist>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="applyCountryBtn" type="button" disabled>Apply Location</button>
+      <div class="loc-msg" id="countryMsg"></div>
+    </div>
+
+    <!-- Manual -->
+    <div class="loc-pane hidden" id="paneManual">
+      <div class="loc-grid">
+        <div class="loc-field">
+          <label for="manualLat">Latitude (° N positive)</label>
+          <input type="number" id="manualLat" step="0.0001" min="-90" max="90" inputmode="decimal" placeholder="e.g. 40.7128">
+        </div>
+        <div class="loc-field">
+          <label for="manualLon">Longitude (° E positive)</label>
+          <input type="number" id="manualLon" step="0.0001" min="-180" max="180" inputmode="decimal" placeholder="e.g. -74.0060">
+        </div>
+      </div>
+      <button class="btn btn-primary" id="applyManualBtn" type="button">Apply Coordinates</button>
+      <div class="loc-msg" id="manualMsg"></div>
+    </div>
+
+    <!-- Timezone override -->
+    <div class="loc-tz">
+      <label for="tzInput">UTC offset (hours)</label>
+      <input type="number" id="tzInput" step="0.25" min="-12" max="14" inputmode="decimal" value="0">
+      <button class="loc-tz-reset" id="tzResetBtn" type="button" title="Reset to auto-computed timezone">↺ Auto</button>
+      <span class="loc-tz-note">Affects clock times only — day/night durations are always correct</span>
+    </div>
+  </div>
+
+  <!-- ===== Mode tabs ===== -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="forecast" type="button">Next 3 Days</button>
+    <button class="mode-tab" data-mode="calendar" type="button">Any Date</button>
+  </div>
+
+  <!-- ===== Results ===== -->
+  <div id="results"></div>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $  = function (id) { return document.getElementById(id); };
+  var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+
+  /* ============================================================
+     State
+     ============================================================ */
+  var state = {
+    lat: null,
+    lon: null,
+    tz: 0,
+    label: 'Unknown',
+    source: null,
+    geoPending: true,
+    mode: 'forecast',
+    selectedDate: startOfDay(new Date()),
+    calMonth: new Date().getMonth(),
+    calYear: new Date().getFullYear(),
+    locPanelOpen: false,
+    locTab: 'auto',
+    countriesLoaded: false,
+    citiesCache: {}
+  };
+
+  /* ============================================================
+     Date helpers
+     ============================================================ */
+  function startOfDay(d) {
+    var nd = new Date(d.getTime());
+    nd.setHours(0, 0, 0, 0);
+    return nd;
+  }
+  function isSameDay(a, b) {
+    return a.getFullYear() === b.getFullYear() &&
+           a.getMonth() === b.getMonth() &&
+           a.getDate() === b.getDate();
+  }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function formatDateKey(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  /* ============================================================
+     Solar math (NOAA algorithm)
+     ============================================================ */
+  function toRad(d) { return d * Math.PI / 180; }
+  function toDeg(r) { return r * 180 / Math.PI; }
+  function mod360(x) { return ((x % 360) + 360) % 360; }
+
+  function julianDay(y, m, d) {
+    if (m <= 2) { y -= 1; m += 12; }
+    var A = Math.floor(y / 100);
+    var B = 2 - A + Math.floor(A / 4);
+    return Math.floor(365.25 * (y + 4716)) +
+           Math.floor(30.6001 * (m + 1)) +
+           d + B - 1524.5;
+  }
+
+  function computeDay(y, m, d, lat, lon, tz) {
+    lat = Math.max(-89.99, Math.min(89.99, lat));
+    var JD = julianDay(y, m, d) + 0.5 - tz / 24;
+    var T  = (JD - 2451545.0) / 36525.0;
+
+    var L0 = mod360(280.46646 + T * (36000.76983 + T * 0.0003032));
+    var M  = 357.52911 + T * (35999.05029 - 0.0001537 * T);
+    var e  = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+    var Mrad = toRad(M);
+
+    var C = Math.sin(Mrad) * (1.914602 - T * (0.004817 + 0.000014 * T))
+          + Math.sin(2 * Mrad) * (0.019993 - 0.000101 * T)
+          + Math.sin(3 * Mrad) * 0.000289;
+
+    var trueLong = L0 + C;
+    var omega    = 125.04 - 1934.136 * T;
+    var lambda   = trueLong - 0.00569 - 0.00478 * Math.sin(toRad(omega));
+
+    var eps0 = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60;
+    var eps  = eps0 + 0.00256 * Math.cos(toRad(omega));
+    var decl = toDeg(Math.asin(Math.sin(toRad(eps)) * Math.sin(toRad(lambda))));
+
+    var y2    = Math.pow(Math.tan(toRad(eps / 2)), 2);
+    var L0rad = toRad(L0);
+    var EoT = 4 * toDeg(
+        y2 * Math.sin(2 * L0rad)
+      - 2 * e * Math.sin(Mrad)
+      + 4 * e * y2 * Math.sin(Mrad) * Math.cos(2 * L0rad)
+      - 0.5 * y2 * y2 * Math.sin(4 * L0rad)
+      - 1.25 * e * e * Math.sin(2 * Mrad)
+    );
+
+    var latRad  = toRad(lat);
+    var declRad = toRad(decl);
+    var cosH = Math.cos(toRad(90.833)) / (Math.cos(latRad) * Math.cos(declRad))
+             - Math.tan(latRad) * Math.tan(declRad);
+    var solarNoon = 720 - 4 * lon - EoT + tz * 60;
+
+    var sunrise = null, sunset = null, dayLenMin, polar = null;
+    if (cosH > 1)       { polar = 'night'; dayLenMin = 0; }
+    else if (cosH < -1) { polar = 'day';   dayLenMin = 1440; }
+    else {
+      var H = toDeg(Math.acos(cosH));
+      dayLenMin = 8 * H;
+      sunrise   = solarNoon - 4 * H;
+      sunset    = solarNoon + 4 * H;
+    }
+
+    return { sunrise: sunrise, sunset: sunset, dayLenMin: dayLenMin, polar: polar, solarNoon: solarNoon };
+  }
+
+  /* ============================================================
+     Formatting
+     ============================================================ */
+  function fmtTime(min) {
+    if (min == null) return '—';
+    var m = ((min % 1440) + 1440) % 1440;
+    return pad2(Math.floor(m / 60)) + ':' + pad2(Math.floor(m % 60));
+  }
+  function fmtDur(min) {
+    var total = Math.round(min);
+    var h = Math.floor(total / 60);
+    var m = total % 60;
+    return h + 'h ' + pad2(m) + 'm';
+  }
+  function fmtCoords(lat, lon) {
+    return Math.abs(lat).toFixed(4) + '° ' + (lat >= 0 ? 'N' : 'S') + ', ' +
+           Math.abs(lon).toFixed(4) + '° ' + (lon >= 0 ? 'E' : 'W');
+  }
+  function fmtTz(tz) {
+    var sign = tz >= 0 ? '+' : '';
+    var abs = Math.abs(tz);
+    var h = Math.floor(abs);
+    var m = Math.round((abs - h) * 60);
+    return 'UTC' + sign + h + (m ? ':' + pad2(m) : '');
+  }
+
+  /* ============================================================
+     Location API (countriesnow.space — free, no key)
+     ============================================================ */
+  var API_BASE = 'https://countriesnow.space/api/v0.1';
+
+  function fetchWithTimeout(url, options, timeout) {
+    timeout = timeout || 12000;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, timeout);
+    var opts = Object.assign({}, options, { signal: controller.signal });
+    return fetch(url, opts).then(function (res) {
+      clearTimeout(timer);
+      return res;
+    }, function (err) {
+      clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  function apiCountries() {
+    return fetchWithTimeout(API_BASE + '/countries/positions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      if (data.error) throw new Error(data.msg || 'API error');
+      return data.data;
+    });
+  }
+
+  function apiCities(country) {
+    return fetchWithTimeout(API_BASE + '/countries/cities/positions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ country: country })
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      if (data.error) throw new Error(data.msg || 'API error');
+      return data.data;
+    });
+  }
+
+  /* ============================================================
+     Location state
+     ============================================================ */
+  function estimateTz(lon) {
+    // Ideal nautical timezone: lon / 15, rounded to nearest 0.25 h
+    return Math.round((lon / 15) * 4) / 4;
+  }
+
+  function setLocation(lat, lon, label, source) {
+    state.lat = lat;
+    state.lon = lon;
+    state.label = label;
+    state.source = source;
+    state.geoPending = false;
+
+    if (source === 'geo') {
+      state.tz = -new Date().getTimezoneOffset() / 60;
+    } else {
+      state.tz = estimateTz(lon);
+    }
+    state.tz = Math.round(state.tz * 4) / 4;
+
+    $('tzInput').value = state.tz;
+    updateLocBar();
+    render();
+  }
+
+  function updateLocBar() {
+    var labelEl = $('locLabel');
+    var coordsEl = $('locCoords');
+
+    if (state.lat == null) {
+      labelEl.textContent = state.geoPending ? 'Detecting your location…' : 'Location not set';
+      coordsEl.textContent = '';
+      return;
+    }
+
+    if (state.source === 'geo') {
+      labelEl.textContent = 'Your current location';
+    } else {
+      labelEl.textContent = state.label;
+    }
+    coordsEl.textContent = fmtCoords(state.lat, state.lon) + ' · ' + fmtTz(state.tz);
+  }
+
+  /* ============================================================
+     Geolocation
+     ============================================================ */
+  function showGeoMsg(text, type) {
+    var el = $('geoMsg');
+    el.textContent = text;
+    el.className = 'loc-msg show ' + (type || '');
+  }
+
+  function requestGeo() {
+    state.geoPending = true;
+    updateLocBar();
+    showGeoMsg('Requesting location…', '');
+
+    if (!navigator.geolocation) {
+      showGeoMsg('Geolocation is not supported by your browser.', 'error');
+      state.geoPending = false;
+      updateLocBar();
+      return;
+    }
+
+    if (location.protocol === 'file:') {
+      showGeoMsg('Geolocation needs HTTPS or localhost. Please use the other options.', 'error');
+      state.geoPending = false;
+      updateLocBar();
+      switchLocTab('country');
+      openLocPanel();
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        setLocation(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          'Your location',
+          'geo'
+        );
+        showGeoMsg('Location detected ✓', 'success');
+        closeLocPanel();
+      },
+      function (err) {
+        var msg = 'Location access failed.';
+        if (err.code === 1) msg = 'Permission denied. Enable location in browser settings or use the options below.';
+        else if (err.code === 2) msg = 'Location unavailable. Try the other options below.';
+        else if (err.code === 3) msg = 'Location request timed out. Try again.';
+
+        showGeoMsg(msg, 'error');
+        state.geoPending = false;
+        updateLocBar();
+        render();
+
+        // Auto-open country tab as a fallback
+        switchLocTab('country');
+        openLocPanel();
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+    );
+  }
+
+  /* ============================================================
+     Country / City loading
+     ============================================================ */
+  function showCountryMsg(text, type) {
+    var el = $('countryMsg');
+    el.textContent = text;
+    el.className = 'loc-msg ' + (text ? 'show ' : '') + (type || '');
+  }
+
+  function loadCountries() {
+    if (state.countriesLoaded) return;
+    var sel = $('countrySel');
+    sel.innerHTML = '<option value="">Loading…</option>';
+
+    apiCountries().then(function (countries) {
+      countries.sort(function (a, b) {
+        return a.name.localeCompare(b.name);
+      });
+      sel.innerHTML = '<option value="">Select country…</option>';
+      countries.forEach(function (c) {
+        var opt = document.createElement('option');
+        opt.value = c.name;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+      state.countriesLoaded = true;
+    }).catch(function (err) {
+      sel.innerHTML = '<option value="">Failed to load</option>';
+      showCountryMsg('Could not load countries: ' + err.message, 'error');
+    });
+  }
+
+  function loadCities(country) {
+    var input = $('cityInput');
+    var dl    = $('cityDatalist');
+
+    input.disabled = true;
+    input.value = '';
+    input.placeholder = 'Loading cities…';
+    dl.innerHTML = '';
+
+    if (state.citiesCache[country]) {
+      populateCities(state.citiesCache[country]);
+      return;
+    }
+
+    apiCities(country).then(function (cities) {
+      // Normalise: API returns `long`, but we prefer `lon` internally
+      var clean = cities.map(function (c) {
+        return { name: c.name, lat: c.lat, lon: c.long };
+      }).filter(function (c) {
+        return c.name && c.lat != null && c.lon != null;
+      });
+      state.citiesCache[country] = clean;
+      populateCities(clean);
+    }).catch(function (err) {
+      input.placeholder = 'Failed to load cities';
+      showCountryMsg('Could not load cities: ' + err.message, 'error');
+    });
+  }
+
+  function populateCities(cities) {
+    var input = $('cityInput');
+    var dl    = $('cityDatalist');
+
+    cities.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    dl.innerHTML = '';
+    cities.forEach(function (c) {
+      var opt = document.createElement('option');
+      opt.value = c.name;
+      dl.appendChild(opt);
+    });
+
+    input.disabled = false;
+    input.placeholder = 'Type to search (' + cities.length + ' cities)…';
+    input.focus();
+    showCountryMsg('');
+    $('applyCountryBtn').disabled = true;
+  }
+
+  /* ============================================================
+     Location panel UI
+     ============================================================ */
+  function openLocPanel() {
+    $('locPanel').classList.remove('hidden');
+    state.locPanelOpen = true;
+    if (state.lat != null) {
+      $('manualLat').value = state.lat;
+      $('manualLon').value = state.lon;
+    }
+    if (state.locTab === 'country') loadCountries();
+  }
+
+  function closeLocPanel() {
+    $('locPanel').classList.add('hidden');
+    state.locPanelOpen = false;
+  }
+
+  function switchLocTab(tab) {
+    state.locTab = tab;
+    $$('.loc-tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.locmode === tab);
+    });
+    $('paneAuto').classList.toggle('hidden', tab !== 'auto');
+    $('paneCountry').classList.toggle('hidden', tab !== 'country');
+    $('paneManual').classList.toggle('hidden', tab !== 'manual');
+
+    if (tab === 'country') loadCountries();
+    if (tab === 'manual' && state.lat != null) {
+      $('manualLat').value = state.lat;
+      $('manualLon').value = state.lon;
+    }
+  }
+
+  /* ============================================================
+     Wire up location panel
+     ============================================================ */
+  $('locChangeBtn').addEventListener('click', function () {
+    if (state.locPanelOpen) closeLocPanel();
+    else openLocPanel();
+  });
+
+  $$('.loc-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      switchLocTab(tab.dataset.locmode);
+    });
+  });
+
+  $('geoBtn').addEventListener('click', requestGeo);
+
+  $('countrySel').addEventListener('change', function () {
+    var country = this.value;
+    $('applyCountryBtn').disabled = true;
+    $('cityInput').disabled = true;
+    $('cityInput').value = '';
+    $('cityDatalist').innerHTML = '';
+
+    if (country) {
+      loadCities(country);
+    } else {
+      $('cityInput').placeholder = 'Select country first';
+      $('cityInput').disabled = true;
+    }
+  });
+
+  $('cityInput').addEventListener('input', function () {
+    var country = $('countrySel').value;
+    var cities  = state.citiesCache[country] || [];
+    var val = this.value.trim().toLowerCase();
+
+    var match = cities.find(function (c) {
+      return c.name.toLowerCase() === val;
+    });
+
+    if (match) {
+      $('applyCountryBtn').disabled = false;
+      $('applyCountryBtn').dataset.lat = match.lat;
+      $('applyCountryBtn').dataset.lon = match.lon;
+      $('applyCountryBtn').dataset.label = match.name;
+    } else {
+      $('applyCountryBtn').disabled = true;
+      delete $('applyCountryBtn').dataset.lat;
+    }
+  });
+
+  $('applyCountryBtn').addEventListener('click', function () {
+    var lat = parseFloat(this.dataset.lat);
+    var lon = parseFloat(this.dataset.lon);
+    if (isNaN(lat) || isNaN(lon)) return;
+    var label = this.dataset.label + ', ' + $('countrySel').value;
+    setLocation(lat, lon, label, 'country');
+    closeLocPanel();
+    showCountryMsg('');
+  });
+
+  $('applyManualBtn').addEventListener('click', function () {
+    var lat = parseFloat($('manualLat').value);
+    var lon = parseFloat($('manualLon').value);
+    var msgEl = $('manualMsg');
+
+    if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      msgEl.textContent = 'Enter valid coordinates: lat −90 to 90, lon −180 to 180.';
+      msgEl.className = 'loc-msg show error';
+      return;
+    }
+    msgEl.className = 'loc-msg';
+    setLocation(lat, lon, 'Custom coordinates', 'manual');
+    closeLocPanel();
+  });
+
+  $('tzInput').addEventListener('input', function () {
+    var tz = parseFloat(this.value);
+    if (!isNaN(tz)) {
+      state.tz = tz;
+      updateLocBar();
+      render();
+    }
+  });
+
+  $('tzResetBtn').addEventListener('click', function () {
+    if (state.lat == null) return;
+    state.tz = state.source === 'geo'
+      ? -new Date().getTimezoneOffset() / 60
+      : estimateTz(state.lon);
+    state.tz = Math.round(state.tz * 4) / 4;
+    $('tzInput').value = state.tz;
+    updateLocBar();
+    render();
+  });
+
+  /* ============================================================
+     Mode tabs
+     ============================================================ */
+  $$('.mode-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      state.mode = tab.dataset.mode;
+      $$('.mode-tab').forEach(function (t) {
+        t.classList.toggle('active', t === tab);
+      });
+      render();
+    });
+  });
+
+  /* ============================================================
+     Rendering
+     ============================================================ */
+  function stat(label, val, cls) {
+    return '<div><div class="stat-label">' + label + '</div>' +
+           '<div class="stat-val ' + cls + '">' + val + '</div></div>';
+  }
+
+  function renderDayCard(date, opts) {
+    opts = opts || {};
+    var y = date.getFullYear();
+    var m = date.getMonth() + 1;
+    var d = date.getDate();
+    var info = computeDay(y, m, d, state.lat, state.lon, state.tz);
+    var dayMin = Math.round(info.dayLenMin);
+    var nightMin = 1440 - dayMin;
+    var dayPct = (dayMin / 1440 * 100).toFixed(2);
+
+    var dateStr = opts.fullDate
+      ? date.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+      : date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+    var html = '<div class="card">';
+    html += '<div class="card-head">';
+    html += '<div class="card-date">' + dateStr + '</div>';
+    if (opts.rel) html += '<div class="card-rel">' + opts.rel + '</div>';
+    html += '</div>';
+
+    if (info.polar === 'day') {
+      html += '<div class="msg">☀️ <strong>Polar day</strong> — the sun does not set on this date.</div>';
+    } else if (info.polar === 'night') {
+      html += '<div class="msg">🌙 <strong>Polar night</strong> — the sun does not rise on this date.</div>';
+    }
+
+    html += '<div class="bar"><div class="bar-day" style="width:' + dayPct + '%"></div></div>';
+    html += '<div class="stats">';
+    html += stat('☀️ Day',   fmtDur(dayMin),   'day');
+    html += stat('🌙 Night', fmtDur(nightMin), 'night');
+    html += stat('Sunrise',  fmtTime(info.sunrise), '');
+    html += stat('Sunset',   fmtTime(info.sunset), '');
+    html += '</div>';
+
+    if (opts.showLocation && state.lat != null) {
+      html += '<div class="card-foot">📍 ' + state.label + ' · ' +
+              fmtCoords(state.lat, state.lon) + ' · ' + fmtTz(state.tz) + '</div>';
+    }
+
+    html += '</div>';
+    return html;
+  }
+
+  function renderForecast() {
+    var today = startOfDay(new Date());
+    var labels = ['Today', 'Tomorrow', 'In 2 days'];
+    var html = '';
+    for (var i = 0; i < 3; i++) {
+      var d = new Date(today.getTime());
+      d.setDate(today.getDate() + i);
+      html += renderDayCard(d, { rel: labels[i] });
+    }
+    $('results').innerHTML = html;
+  }
+
+  function renderCalendarView() {
+    var html = '<div class="cal-layout">' +
+      '<div class="cal-panel">' + renderCalGrid() + '</div>' +
+      '<div>' + renderDayCard(state.selectedDate, { fullDate: true, showLocation: true }) + '</div>' +
+      '</div>';
+    $('results').innerHTML = html;
+    wireCalEvents();
+  }
+
+  function renderCalGrid() {
+    var year = state.calYear;
+    var month = state.calMonth;
+    var monthNames = ['January','February','March','April','May','June',
+                      'July','August','September','October','November','December'];
+    var firstDay = new Date(year, month, 1).getDay();
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+    var prevMonthDays = new Date(year, month, 0).getDate();
+    var totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+    var today = startOfDay(new Date());
+
+    var html = '';
+
+    html += '<div class="cal-header">';
+    html += '<div class="cal-title">' + monthNames[month] + ' ' + year + '</div>';
+    html += '<div class="cal-nav-group">';
+    html += '<button class="cal-nav" data-nav="prev" type="button" aria-label="Previous month">‹</button>';
+    html += '<button class="cal-nav cal-nav-today" data-nav="today" type="button">Today</button>';
+    html += '<button class="cal-nav" data-nav="next" type="button" aria-label="Next month">›</button>';
+    html += '</div></div>';
+
+    html += '<div class="cal-weekdays">';
+    ['S','M','T','W','T','F','S'].forEach(function (w) {
+      html += '<span>' + w + '</span>';
+    });
+    html += '</div>';
+
+    html += '<div class="cal-grid">';
+
+    for (var i = 0; i < totalCells; i++) {
+      var dayNum, cellMonth, cellYear, otherMonth;
+
+      if (i < firstDay) {
+        dayNum = prevMonthDays - firstDay + i + 1;
+        cellMonth = month - 1; cellYear = year;
+        if (cellMonth < 0) { cellMonth = 11; cellYear--; }
+        otherMonth = true;
+      } else if (i >= firstDay + daysInMonth) {
+        dayNum = i - firstDay - daysInMonth + 1;
+        cellMonth = month + 1; cellYear = year;
+        if (cellMonth > 11) { cellMonth = 0; cellYear++; }
+        otherMonth = true;
+      } else {
+        dayNum = i - firstDay + 1;
+        cellMonth = month; cellYear = year;
+        otherMonth = false;
+      }
+
+      var cellDate = new Date(cellYear, cellMonth, dayNum);
+      var dayPct = 0;
+      if (state.lat != null) {
+        var info = computeDay(cellYear, cellMonth + 1, dayNum, state.lat, state.lon, state.tz);
+        dayPct = (info.dayLenMin / 1440 * 100).toFixed(1);
+      }
+
+      var cls = 'cal-day';
+      if (otherMonth) cls += ' other';
+      if (isSameDay(cellDate, today)) cls += ' today';
+      if (isSameDay(cellDate, state.selectedDate)) cls += ' selected';
+
+      html += '<button class="' + cls + '" type="button" data-date="' + formatDateKey(cellDate) + '">' +
+        '<span class="cal-num">' + dayNum + '</span>' +
+        '<span class="cal-bar"><span class="cal-fill" style="width:' + dayPct + '%"></span></span>' +
+        '</button>';
+    }
+
+    html += '</div>';
+    return html;
+  }
+
+  function wireCalEvents() {
+    $$('.cal-day').forEach(function (cell) {
+      cell.addEventListener('click', function () {
+        var parts = cell.dataset.date.split('-');
+        var d = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+        state.selectedDate = startOfDay(d);
+        state.calMonth = d.getMonth();
+        state.calYear = d.getFullYear();
+        renderCalendarView();
+      });
+    });
+
+    $$('.cal-nav').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var nav = btn.dataset.nav;
+        if (nav === 'prev') {
+          state.calMonth--;
+          if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+        } else if (nav === 'next') {
+          state.calMonth++;
+          if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+        } else if (nav === 'today') {
+          var today = startOfDay(new Date());
+          state.selectedDate = today;
+          state.calMonth = today.getMonth();
+          state.calYear = today.getFullYear();
+        }
+        renderCalendarView();
+      });
+    });
+  }
+
+  function render() {
+    if (state.lat == null) {
+      $('results').innerHTML =
+        '<div class="msg">📍 Location not set yet. ' +
+        'Use <strong>Change</strong> above to detect your location, pick a country &amp; city, or enter coordinates.</div>';
+      return;
+    }
+    if (state.mode === 'forecast') renderForecast();
+    else renderCalendarView();
+  }
+
+  /* ============================================================
+     Init
+     ============================================================ */
+  function init() {
+    updateLocBar();
+    render();
+    // Auto-attempt geolocation — this is the default flow
+    requestGeo();
+  }
+
+  init();
+
+})();
+</script>
+</body>
+</html>
