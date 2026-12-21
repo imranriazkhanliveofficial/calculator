@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 /**
- * build-locations-data.js
- * Downloads all countries + cities to static JSON files in /locations-data
- * Run:  node scripts/build-locations-data.js
- * Requires: Node.js 18+
+ * Build locations data — uses GET requests as required by the current API
  */
 
 const fs   = require('fs');
@@ -18,14 +15,13 @@ function slugify(name) {
     .replace(/^-+|-+$/g, '');
 }
 
-async function post(endpoint, body) {
+async function get(endpoint) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30000);
   try {
     const res = await fetch(API_BASE + endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body || {}),
+      method: 'GET', // Correct method
+      headers: { 'Accept': 'application/json' },
       signal: controller.signal
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -42,8 +38,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  console.log('📥 Fetching countries…');
-  const raw = await post('/countries/positions', {});
+  console.log('Fetching countries...');
+  const raw = await get('/countries/positions');
   const countries = raw
     .map(c => ({
       name: c.name,
@@ -55,27 +51,20 @@ async function main() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   fs.writeFileSync(path.join(OUT_DIR, 'countries.json'), JSON.stringify(countries));
-  console.log(`   ✓ ${countries.length} countries\n`);
+  console.log(`  Saved ${countries.length} countries`);
 
-  console.log('📥 Fetching cities for each country…');
   let totalCities = 0, skipped = 0, failed = [];
-  const start = Date.now();
 
   for (let i = 0; i < countries.length; i++) {
     const c = countries[i];
     const slug = slugify(c.name);
     const filePath = path.join(OUT_DIR, `cities-${slug}.json`);
-    const prefix = `   [${String(i + 1).padStart(3)}/${countries.length}]`;
 
-    if (fs.existsSync(filePath)) {
-      skipped++;
-      process.stdout.write(`${prefix} ${c.name} (exists)\n`);
-      continue;
-    }
+    if (fs.existsSync(filePath)) { skipped++; continue; }
 
-    process.stdout.write(`${prefix} ${c.name}…`);
     try {
-      const rawCities = await post('/countries/cities/positions', { country: c.name });
+      // Use the /q variant for a specific country, which is still GET
+      const rawCities = await get(`/countries/cities/q?country=${encodeURIComponent(c.name)}`);
       const cities = rawCities
         .map(x => ({
           name: x.name,
@@ -87,38 +76,19 @@ async function main() {
 
       fs.writeFileSync(filePath, JSON.stringify(cities));
       totalCities += cities.length;
-      console.log(` ${cities.length} cities`);
+      console.log(`[${i+1}/${countries.length}] ${c.name}: ${cities.length} cities`);
     } catch (e) {
       failed.push({ country: c.name, error: e.message });
-      console.log(` ✗ ${e.message}`);
+      console.log(`[${i+1}/${countries.length}] ${c.name}: FAILED ${e.message}`);
     }
 
-    await sleep(150); // polite throttle
+    await sleep(150);
   }
 
-  fs.writeFileSync(
-    path.join(OUT_DIR, 'index.json'),
-    JSON.stringify({
-      generated: new Date().toISOString(),
-      countryCount: countries.length,
-      cityCount: totalCities,
-      countries: countries.map(c => ({
-        name: c.name,
-        iso2: c.iso2,
-        file: `cities-${slugify(c.name)}.json`
-      }))
-    }, null, 2)
-  );
-
-  const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-  console.log(`\n✅ Done in ${elapsed}s`);
-  console.log(`   Countries : ${countries.length}`);
-  console.log(`   Cities    : ${totalCities}`);
-  console.log(`   Skipped   : ${skipped}`);
+  console.log(`Done. ${totalCities} cities, ${skipped} skipped, ${failed.length} failed`);
   if (failed.length) {
-    console.log(`   Failed    : ${failed.length}`);
-    failed.forEach(f => console.log(`   - ${f.country}: ${f.error}`));
+    failed.forEach(f => console.log(`  - ${f.country}: ${f.error}`));
   }
 }
 
-main().catch(err => { console.error('❌ Fatal:', err); process.exit(1); });
+main().catch(err => { console.error('Fatal:', err); process.exit(1); });
