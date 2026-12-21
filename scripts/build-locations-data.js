@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
- * Build locations data — from dr5hn gzipped release assets
- * Source: https://github.com/dr5hn/countries-states-cities-database (ODbL)
- * Downloads: json-countries.json.gz + json-cities.json.gz
- * Outputs:   locations-data/countries.json + locations-data/cities-*.json
+ * Build locations data
+ *  - Countries : raw json/countries.json (not gzipped)
+ *  - Cities    : gzipped release asset json-cities.json.gz
  */
 
 const fs   = require('fs');
@@ -14,19 +13,36 @@ const { promisify } = require('util');
 const gunzip = promisify(zlib.gunzip);
 const OUT_DIR = path.join(__dirname, '..', 'locations-data');
 
-const BASE = 'https://github.com/dr5hn/countries-states-cities-database/releases/latest/download';
-const COUNTRIES_URL = `${BASE}/json-countries.json.gz`;
-const CITIES_URL    = `${BASE}/json-cities.json.gz`;
+// Countries: raw file from the repo (no .gz release asset exists)
+const COUNTRIES_URL = 'https://raw.githubusercontent.com/dr5hn/countries-states-cities-database/master/json/countries.json';
 
-async function downloadGz(url, label) {
+// Cities: gzipped release asset (confirmed working)
+const CITIES_URL = 'https://github.com/dr5hn/countries-states-cities-database/releases/latest/download/json-cities.json.gz';
+
+async function downloadJson(url, label) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 120000); // 2 min
+  const timer = setTimeout(() => controller.abort(), 120000);
+  try {
+    console.log(`Downloading ${label}...`);
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    const text = await res.text();
+    console.log(`  ✓ ${label}: ${(text.length / 1024 / 1024).toFixed(1)} MB`);
+    return JSON.parse(text);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function downloadGzJson(url, label) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 120000);
   try {
     console.log(`Downloading ${label}...`);
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     const buffer = Buffer.from(await res.arrayBuffer());
-    console.log(`  ✓ ${label}: ${(buffer.length / 1024 / 1024).toFixed(1)} MB`);
+    console.log(`  ✓ ${label}: ${(buffer.length / 1024 / 1024).toFixed(1)} MB (compressed)`);
 
     const decompressed = await gunzip(buffer);
     console.log(`  ✓ decompressed to ${(decompressed.length / 1024 / 1024).toFixed(1)} MB`);
@@ -46,9 +62,9 @@ function slugify(name) {
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  /* ---------- 1. COUNTRIES ---------- */
+  /* ---------- COUNTRIES ---------- */
   console.log('===== COUNTRIES =====');
-  const countriesRaw = await downloadGz(COUNTRIES_URL, 'countries');
+  const countriesRaw = await downloadJson(COUNTRIES_URL, 'countries');
   console.log(`  ✓ parsed ${countriesRaw.length} countries`);
 
   const countries = countriesRaw
@@ -61,15 +77,12 @@ async function main() {
     .filter(c => c.name && isFinite(c.lat) && isFinite(c.lon))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  fs.writeFileSync(
-    path.join(OUT_DIR, 'countries.json'),
-    JSON.stringify(countries)
-  );
+  fs.writeFileSync(path.join(OUT_DIR, 'countries.json'), JSON.stringify(countries));
   console.log(`  ✓ wrote countries.json (${countries.length} entries)`);
 
-  /* ---------- 2. CITIES ---------- */
+  /* ---------- CITIES ---------- */
   console.log('\n===== CITIES =====');
-  const citiesRaw = await downloadGz(CITIES_URL, 'cities');
+  const citiesRaw = await downloadGzJson(CITIES_URL, 'cities');
   console.log(`  ✓ parsed ${citiesRaw.length} cities`);
 
   console.log('Grouping by country...');
